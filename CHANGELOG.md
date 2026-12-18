@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
+### Changed
+- With `DF_SCRIPTING_DISABLE=all`, the SoapClient options `typemap` and `classmap` and a WSDL other than an http(s) URL or a file in `storage/wsdl` are refused (503).
 
 ## [0.17.4] - 2026-11-18
 - SOAP-specific connection messages that name the WSDL, endpoint or proxy address.
