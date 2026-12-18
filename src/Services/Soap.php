@@ -15,6 +15,7 @@ use DreamFactory\Core\Soap\FunctionSchema;
 use DreamFactory\Core\System\Components\ExternalUrlException;
 use DreamFactory\Core\System\Components\SsrfValidator;
 use DreamFactory\Core\Utility\ResourcesWrapper;
+use DreamFactory\Core\Utility\ScriptingSetting;
 use Illuminate\Support\Facades\Request;
 use Log;
 use Symfony\Component\HttpFoundation\Response;
@@ -114,6 +115,58 @@ class Soap extends BaseRestService
         }
 
         return $subject . ' host is not allowed.';
+    }
+
+    /**
+     * SoapClient options that name PHP functions or classes for message data (typemap, classmap).
+     */
+    const HANDLER_OPTIONS = ['typemap', 'classmap'];
+
+    /**
+     * While all scripting is disabled for this instance, refuses the SoapClient options typemap and classmap, which
+     * name PHP functions and classes that handle message data, and a WSDL other than an http(s) URL or a file in the
+     * WSDL storage folder (storage/wsdl).
+     *
+     * @param mixed $wsdl    The configured WSDL
+     * @param mixed $options The configured SoapClient options
+     *
+     * @throws \DreamFactory\Core\Exceptions\ServiceUnavailableException
+     */
+    public static function checkConfigAvailable($wsdl, $options): void
+    {
+        if (!ScriptingSetting::allDisabled()) {
+            return;
+        }
+        foreach (array_keys(is_array($options) ? $options : []) as $key) {
+            foreach (static::HANDLER_OPTIONS as $option) {
+                if (0 === strcasecmp((string)$key, $option)) {
+                    ScriptingSetting::check("The SOAP option $option", 'Remove it from the service options.');
+                }
+            }
+        }
+        if (is_string($wsdl) && '' !== $wsdl && 1 !== preg_match('#^https?://#i', $wsdl) &&
+            (str_contains($wsdl, '/') || str_contains($wsdl, '\\')) && !static::isStoredWsdl($wsdl)
+        ) {
+            ScriptingSetting::check(
+                'A WSDL other than an http or https URL or a file in the WSDL storage folder',
+                'Use an http or https URL, or the name of a file in ' . storage_path('wsdl') . '.'
+            );
+        }
+    }
+
+    /**
+     * Whether a WSDL path is an existing file in the WSDL storage folder (storage/wsdl).
+     *
+     * @param string $path
+     *
+     * @return bool
+     */
+    public static function isStoredWsdl(string $path): bool
+    {
+        $real = realpath($path);
+        $root = realpath(storage_path('wsdl'));
+
+        return false !== $real && false !== $root && str_starts_with($real, $root . DIRECTORY_SEPARATOR);
     }
 
     /**
@@ -305,6 +358,7 @@ class Soap extends BaseRestService
         parent::__construct($settings);
         $config = Arr::get($settings, 'config', []);
         $this->wsdl = Arr::get($config, 'wsdl');
+        static::checkConfigAvailable($this->wsdl, Arr::get($config, 'options'));
 
         // Validate url setup
         if (empty($this->wsdl)) {

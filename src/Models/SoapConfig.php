@@ -4,6 +4,7 @@ namespace DreamFactory\Core\Soap\Models;
 
 use DreamFactory\Core\Components\SupportsCache;
 use DreamFactory\Core\Models\BaseServiceConfigModel;
+use DreamFactory\Core\Soap\Services\Soap;
 
 class SoapConfig extends BaseServiceConfigModel
 {
@@ -14,6 +15,16 @@ class SoapConfig extends BaseServiceConfigModel
     protected $fillable = ['service_id', 'wsdl', 'options', 'headers', 'wsse_username_token'];
 
     protected $casts = ['options' => 'array', 'headers' => 'array'];
+
+    /**
+     * {@inheritdoc}
+     */
+    public function validate($data, $throwException = true)
+    {
+        Soap::checkConfigAvailable($this->getAttribute('wsdl'), $this->getAttribute('options'));
+
+        return parent::validate($data, $throwException);
+    }
 
     /**
      * @param array $schema
